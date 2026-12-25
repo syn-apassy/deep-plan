@@ -1,11 +1,12 @@
 ![deep-plan hero](assets/hero.jpeg)
 
-# /deep-plan, a Claude Code plugin
+# /deep-plan, a Claude Code and OpenCode plugin
 
 ![Version](https://img.shields.io/badge/version-0.3.2-blue)
 ![Status](https://img.shields.io/badge/status-beta-orange)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-Plugin-purple)
+![OpenCode](https://img.shields.io/badge/OpenCode-Plugin-black)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 
 > **Blog posts:**
@@ -19,14 +20,30 @@
 
 For large projects with broad, vague requirements, use [`/deep-project`](https://github.com/piercelamb/deep-project) first to decompose into focused planning units before running `/deep-plan` on each.
 
+> **OpenCode support (this fork):** The [`opencode/`](opencode/) folder holds a port of `/deep-plan` for [OpenCode](https://opencode.ai) V2. It runs the same workflow and writes the same planning files, so `/deep-implement` can still read its sections. Install it with one command:
+>
+> ```bash
+> opencode plugin add 'github:syn-apassy/deep-plan#main::path:opencode'
+> ```
+>
+> Then run `/deep-plan planning/auth-spec.md` in OpenCode. See [OpenCode](#opencode) below and [`opencode/README.md`](opencode/README.md) for details. The Claude Code plugin in this repository is unchanged.
+
 This plugin started as an effort to automate the most time-intensive part of my Claude Code workflow that I had previously been doing manually. It is primarily targeted at Claude Code users that don't have strict token constraints and prefer deep planning/plan review before implementation. It's designed to speed up creating production-ready code within Claude Code without sacrificing an understanding of how it works.
 
 ## TL;DR
+
+Claude Code:
 ```
 /plugin marketplace add piercelamb/deep-plan
 /plugin install deep-plan
 /plugin enable deep-plan
 /deep-plan @planning/auth-spec.md
+```
+
+OpenCode:
+```
+opencode plugin add 'github:syn-apassy/deep-plan#main::path:opencode'
+/deep-plan planning/auth-spec.md
 ```
 
 ## Table of Contents
@@ -38,6 +55,7 @@ This plugin started as an effort to automate the most time-intensive part of my 
 - [Quick Start](#quick-start)
 - [How It Works](#how-it-works)
 - [Installation](#installation)
+- [OpenCode](#opencode)
 - [Usage](#usage)
 - [Workflow Steps](#workflow-steps)
 - [Output Files](#output-files)
@@ -306,6 +324,45 @@ If no external LLM keys are configured, the plugin can perform review via an Opu
 
 The plugin validates your configuration when `/deep-plan` first runs.  
 
+## OpenCode
+
+The [`opencode/`](opencode/) folder is a port of this plugin for OpenCode V2 (tested with v2.6.7). The workflow steps, prompts, external review, and output files are the same. The parts that depend on Claude Code are replaced:
+
+| Claude Code | OpenCode |
+|-------------|----------|
+| Plugin marketplace | `opencode plugin add`, or `opencode/install.sh` |
+| `SessionStart` hook and `~/.claude/tasks` task files | A step checklist that the setup script derives from the planning files |
+| `SubagentStop` hook that writes section files | The `deep-plan-section-writer` subagent writes its own file. It can write only `sections/section-*.md`. |
+| `AskUserQuestion`, `Task` | `question`, `subagent` |
+| `opus-plan-reviewer` | `deep-plan-reviewer` (uses the session model unless you pin one) |
+
+### Install in OpenCode
+
+Install with the plugin command (recommended):
+
+```bash
+opencode plugin add 'github:syn-apassy/deep-plan#main::path:opencode'
+```
+
+Or clone this repository and run the installer, which links the skill, agents, and command into `~/.config/opencode`:
+
+```bash
+git clone https://github.com/syn-apassy/deep-plan.git
+./deep-plan/opencode/install.sh
+```
+
+Use one method, not both. Requirements are the same as for Claude Code (uv, Python 3.11+, optional Gemini or OpenAI key), plus `jq`.
+
+### Use in OpenCode
+
+```
+/deep-plan planning/auth-spec.md
+```
+
+To resume after an interruption, run the same command again. If the context fills up, start a new session with `/new` and run the command again. Your progress is in the planning files.
+
+See [`opencode/README.md`](opencode/README.md) for configuration, review modes, permissions, and tests.
+
 ## Usage
 
 ### Basic Invocation
@@ -523,7 +580,8 @@ deep_plan/
 │       ├── SKILL.md             # Main skill definition
 │       └── references/          # Protocol documents
 ├── prompts/                     # LLM review prompts
-└── tests/                       # Test suite
+├── tests/                       # Test suite
+└── opencode/                    # OpenCode port (plugin, skill, agents, command, tests)
 ```
 
 ## Contributing

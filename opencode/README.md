@@ -10,7 +10,7 @@ The Claude Code plugin depends on features that OpenCode does not have. The port
 
 | Claude Code plugin | OpenCode port |
 |--------------------|---------------|
-| Plugin manifest and marketplace (`.claude-plugin/`) | A skill, two agents, and a command, installed by `install.sh` |
+| Plugin manifest and marketplace (`.claude-plugin/`) | An OpenCode plugin package (`package.json` and `plugin/server.js`) for `opencode plugin add`, or `install.sh` |
 | `SessionStart` hook that captures a session ID and the plugin root | The skill directory is the plugin root. OpenCode prints it as `Base directory for this skill` when the skill loads. No session ID is needed. |
 | Task files written to `~/.claude/tasks/` for progress | `setup-planning-session.py` prints a step checklist derived from the planning files. Re-run it at any time to rebuild progress. |
 | `SubagentStop` hook that parses transcripts and writes section files | The `deep-plan-section-writer` agent writes its own file. Its permissions allow edits only to `sections/section-*.md`. |
@@ -31,6 +31,43 @@ The scripts that need only the Python standard library run with `uv run --no-pro
 - Optional: a Gemini or OpenAI credential for the external review. Without one, the workflow offers the `deep-plan-reviewer` subagent or no review.
 
 ## Install
+
+You can install the port in two ways. Use one of them, not both.
+
+### Option A: OpenCode plugin (recommended)
+
+Run:
+
+```bash
+opencode plugin add 'github:syn-apassy/deep-plan#main::path:opencode'
+```
+
+OpenCode downloads the `opencode/` folder of the fork, adds it to `plugins` in your global `opencode.json`, and loads it. Because the specifier follows the `main` branch, OpenCode checks for updates at startup and every 24 hours. To remove it, run:
+
+```bash
+opencode plugin remove 'github:syn-apassy/deep-plan#main::path:opencode'
+```
+
+The plugin (`plugin/server.js`) has no dependencies. When it loads, it reads the Markdown files in this folder and registers:
+
+- the `deep-plan` skill
+- the `deep-plan-reviewer` and `deep-plan-section-writer` subagents
+- the `/deep-plan` command
+
+If a `deep-plan` skill is already installed from files, the plugin does not replace it.
+
+OpenCode puts your global permission rules after the rules of an agent that a plugin registers. A global rule such as `shell * allow` would then beat the agent's own `* * deny`. To keep the agents restricted, the plugin also adds a permission `evaluate` hook. The hook checks each request from the two deep-plan agents against the agent's own rules and denies it if those rules deny it. The hook only tightens a decision. It never turns `ask` or `deny` into `allow`.
+
+To load the plugin from a local clone instead, add the folder path to `plugins` in an `opencode.json`:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["/path/to/deep-plan/opencode"]
+}
+```
+
+### Option B: install.sh
 
 Clone the fork and run the installer:
 
@@ -83,13 +120,17 @@ The review step works in one of three modes. The setup step picks the mode, and 
 
 Credentials for `external_llm` are the same as in the Claude Code plugin: `GEMINI_API_KEY`, or Google Cloud ADC with a project and location, and `OPENAI_API_KEY`. Model names, timeouts, and retries are in `skills/deep-plan/config.json`.
 
-The reviewer subagent uses the session model unless you pin another one. A different model gives a more independent review. To pin one, add a `model` line to the frontmatter of `agents/deep-plan-reviewer.md`, for example:
+The reviewer subagent uses the session model unless you pin another one. A different model gives a more independent review. To pin one with either install option, set it in your `opencode.json`:
 
-```yaml
-model: anthropic/claude-opus-5-6
+```jsonc
+{
+  "agents": {
+    "deep-plan-reviewer": { "model": "anthropic/claude-opus-5-6" }
+  }
+}
 ```
 
-Use a model ID that `opencode models` lists for your providers.
+With `install.sh`, you can instead add a `model:` line to the frontmatter of `agents/deep-plan-reviewer.md`. Use a model ID that `opencode models` lists for your providers.
 
 ## Output
 
@@ -117,6 +158,9 @@ planning/
 
 ```text
 opencode/
+├── package.json                 # plugin package for `opencode plugin add`
+├── plugin/
+│   └── server.js                # registers the skill, agents, and command
 ├── install.sh
 ├── pytest.ini
 ├── agents/
@@ -144,7 +188,7 @@ cd opencode
 uv run --project skills/deep-plan --extra dev pytest
 ```
 
-The suite covers the scripts, and it checks that the skill, agents, and command contain no Claude Code-only instructions and use V2 frontmatter. It also checks that the section writer can write only `sections/section-*.md` files and that the reviewer cannot edit anything.
+The suite covers the scripts and the plugin entry point (the plugin tests need Node). It also checks that the skill, agents, and command contain no Claude Code-only instructions and use V2 frontmatter. It also checks that the section writer can write only `sections/section-*.md` files and that the reviewer cannot edit anything.
 
 ## Known limits
 

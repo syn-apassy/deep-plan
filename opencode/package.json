@@ -1,0 +1,25 @@
+{
+  "name": "opencode-deep-plan",
+  "version": "0.3.2",
+  "description": "OpenCode port of deep-plan: research, interview, multi-LLM review, TDD plan, and parallel section files",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/syn-apassy/deep-plan.git",
+    "directory": "opencode"
+  },
+  "keywords": ["opencode", "opencode-plugin", "planning", "tdd", "skill"],
+  "main": "./plugin/server.js",
+  "exports": {
+    ".": "./plugin/server.js"
+  },
+  "files": [
+    "plugin",
+    "skills",
+    "agents",
+    "commands",
+    "install.sh",
+    "README.md"
+  ]
+}
